@@ -54,6 +54,7 @@ export interface Fragrance {
   relation?:{ have?:number|null; had?:number|null; want?:number|null };
   communityGender?:Record<string,number>;
   seasonVotes?:Record<string,number>; daypartVotes?:Record<string,number>;
+  longevityAvg?:number; sillageAvg?:number;
   ratingHistogram?:{bucket:number; count:number}[];
   longevityHistogram?:{bucket:number; count:number}[];
   sillageHistogram?:{bucket:number; count:number}[];
@@ -64,9 +65,11 @@ export interface Fragrance {
   // fragrance_images. Neither is itself a product-photo URL.
   externalSource?:{ provider?:string; id?:number; slug?:string; url?:string; license?:string };
 }
+export type ShelfTheme = "dark_walnut" | "marble" | "glass";
+export interface CollectionBottle { fragranceId: string; fillLevel: number; }
 export interface CatalogQuery { query?: string; filter?: string; page?: number; pageSize?: number; }
 export interface CatalogPage { items: Fragrance[]; total: number; page: number; pageSize: number; }
 export interface PriceRecord { id:string; fragranceId:string; retailerName:string; country:string; currency:string; price:number; bottleSizeMl?:number; url?:string; source:PriceSource; matchConfidence?:number; lastUpdated:string; }
 export interface DealStatus { fragranceId:string; country:string; state:DealState; lastChecked?:string; }
-export interface CollectionItem { id:string; userId:string; fragranceId:string; rating?:number; notes?:string; dateAcquired?:string; lastWorn?:string; }
+export interface CollectionItem { id:string; userId:string; fragranceId:string; fillLevel?:number; rating?:number; notes?:string; dateAcquired?:string; lastWorn?:string; }
 export type DealVerdict = "Below typical price"|"Lowest currently observed"|"Lowest found"|"Limited price data"|"No matching international listing"|"No listing found in the checked markets";

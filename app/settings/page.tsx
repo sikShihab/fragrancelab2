@@ -1,20 +1,78 @@
 "use client";
 import { useEffect, useState } from "react";
+import { useAuth } from "@/src/lib/auth-context.tsx";
 
 const KEY = "fl-settings";
 export default function Settings() {
+  const { user, getIdToken } = useAuth();
   const [hot, setHot] = useState(true);
   const [country, setCountry] = useState("Bangladesh");
   const [context, setContext] = useState(true);
+
   useEffect(() => {
-    try {
-      const s = JSON.parse(localStorage.getItem(KEY) || "{}");
-      if (typeof s.hot === "boolean") setHot(s.hot);
-      if (typeof s.country === "string") setCountry(s.country);
-      if (typeof s.context === "boolean") setContext(s.context);
-    } catch {}
-  }, []);
-  const save = (next: { hot: boolean; country: string; context: boolean }) => localStorage.setItem(KEY, JSON.stringify(next));
+    let cancelled = false;
+
+    async function load() {
+      if (user) {
+        const token = await getIdToken();
+        if (token) {
+          try {
+            const res = await fetch("/api/settings", {
+              headers: { Authorization: `Bearer ${token}` },
+            });
+            if (res.ok && !cancelled) {
+              const payload = await res.json();
+              const s = payload.settings;
+              if (s) {
+                if (typeof s.dealAlertsEnabled === "boolean") setHot(s.dealAlertsEnabled);
+                if (typeof s.homeMarket === "string") setCountry(s.homeMarket);
+                if (typeof s.recommendationContext === "boolean") setContext(s.recommendationContext);
+                return;
+              }
+            }
+          } catch {}
+        }
+      }
+
+      try {
+        const s = JSON.parse(localStorage.getItem(KEY) || "{}");
+        if (!cancelled) {
+          if (typeof s.hot === "boolean") setHot(s.hot);
+          if (typeof s.country === "string") setCountry(s.country);
+          if (typeof s.context === "boolean") setContext(s.context);
+        }
+      } catch {}
+    }
+
+    load();
+    return () => {
+      cancelled = true;
+    };
+  }, [user, getIdToken]);
+
+  async function save(next: { hot: boolean; country: string; context: boolean }) {
+    localStorage.setItem(KEY, JSON.stringify(next));
+    if (user) {
+      const token = await getIdToken();
+      if (token) {
+        try {
+          await fetch("/api/settings", {
+            method: "PATCH",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify({
+              homeMarket: next.country,
+              dealAlertsEnabled: next.hot,
+              recommendationContext: next.context,
+            }),
+          });
+        } catch {}
+      }
+    }
+  }
+
   return (
     <section className="page-shell narrow">
       <p className="eyebrow">Settings</p>

@@ -1,23 +1,20 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { fetchFragrances } from "@/lib/catalog";
-import { getSupabase } from "@/lib/supabase-browser";
+import { fetchAllCatalogFragrances } from "@/lib/catalog-client";
 import { FragranceCard } from "./components/FragranceCard";
 import { useCollectionIds } from "@/lib/use-collection";
+import { useAuth } from "@/src/lib/auth-context.tsx";
 import type { Fragrance } from "@/lib/types";
 
 export default function Home() {
-  const [user, setUser] = useState<any>(null);
+  const { user } = useAuth();
   const [fragrances, setFragrances] = useState<Fragrance[]>([]);
   const { owned, wanted } = useCollectionIds();
+  const displayName = user?.displayName || user?.email?.split("@")[0] || "Collector";
 
   useEffect(() => {
-    const s = () => setUser(JSON.parse(localStorage.getItem("fl-user") || "null"));
-    s();
-    window.addEventListener("fl-auth", s);
-    fetchFragrances(getSupabase()).then(setFragrances);
-    return () => window.removeEventListener("fl-auth", s);
+    fetchAllCatalogFragrances().then(setFragrances);
   }, []);
 
   return (
@@ -26,7 +23,7 @@ export default function Home() {
         <div className="page-shell">
           <div className="dashboard-top">
             <div>
-              <p className="eyebrow">{user ? `Welcome back, ${user.name}` : "Fragrance intelligence platform"}</p>
+              <p className="eyebrow">{user ? `Welcome back, ${displayName}` : "Fragrance intelligence platform"}</p>
               <h1 className="display-lg">
                 {user ? (
                   <>
@@ -65,9 +62,9 @@ export default function Home() {
                 <span>CATALOG</span>
                 <b>{fragrances.length}+</b>
                 <small>
-                  seeded records
+                  curated bottles
                   <br />
-                  ready for live ingestion
+                  ready to explore
                 </small>
               </div>
             </div>
@@ -112,7 +109,7 @@ export default function Home() {
             </Link>
           </div>
           <div className="card-grid">
-            {fragrances.slice(0, 6).map((f) => (
+            {fragrances.map((f) => (
               <FragranceCard key={f.id} fragrance={f} owned={owned.includes(f.id)} wanted={wanted.includes(f.id)} />
             ))}
           </div>

@@ -1,7 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { fetchFragrances, fetchAllPriceRecords } from "@/lib/catalog";
-import { getSupabase } from "@/lib/supabase-browser";
+import { fetchAllCatalogFragrances, fetchCatalogPrices } from "@/lib/catalog-client";
 import type { Fragrance, PriceRecord } from "@/lib/types";
 
 export default function DealLabPage() {
@@ -9,9 +8,8 @@ export default function DealLabPage() {
   const [priceRecords, setPriceRecords] = useState<PriceRecord[]>([]);
 
   useEffect(() => {
-    const supabase = getSupabase();
-    fetchFragrances(supabase).then(setFragrances);
-    fetchAllPriceRecords(supabase).then(setPriceRecords);
+    fetchAllCatalogFragrances().then(setFragrances);
+    fetchCatalogPrices().then(setPriceRecords);
   }, []);
 
   return (

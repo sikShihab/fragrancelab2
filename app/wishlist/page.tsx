@@ -1,8 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { fetchFragrancesByIds } from "@/lib/catalog";
-import { getSupabase } from "@/lib/supabase-browser";
+import { fetchCatalogFragrancesByIds } from "@/lib/catalog-client";
 import { FragranceCard } from "../components/FragranceCard";
 import { useCollectionIds } from "@/lib/use-collection";
 import type { Fragrance } from "@/lib/types";
@@ -13,7 +12,7 @@ export default function Wishlist() {
   const { owned, wanted, loaded } = useCollectionIds();
 
   useEffect(() => {
-    if (wanted.length) fetchFragrancesByIds(getSupabase(), wanted).then(setFragrances);
+    if (wanted.length) fetchCatalogFragrancesByIds(wanted).then(setFragrances);
     else setFragrances([]);
   }, [wanted]);
 

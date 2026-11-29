@@ -46,6 +46,7 @@ const providers: Record<string, ImageProvider> = {
   official_brand: authorizedProvider,
   authorized_provider: authorizedProvider,
   owned: authorizedProvider,
+  json_link: authorizedProvider,
 };
 
 // development: show dataset photos with a DEV badge (local work).

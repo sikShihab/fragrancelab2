@@ -7,7 +7,16 @@
 .mini-photo-placeholder{height:120px;display:grid;place-items:center;border:1px dashed #444;border-radius:10px;color:#666;font-size:8px;letter-spacing:.14em;text-align:center}
 
 .skip-link{position:absolute;left:-9999px;top:8px;background:#0F0F0F;color:#FAF9F6;padding:8px 14px;border-radius:999px;z-index:100}.skip-link:focus{left:12px}
-a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid #0F0F0F;outline-offset:3px}
+a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid #D4C6A8;outline-offset:3px}
+.dark-surface a:focus-visible,.dark-surface button:focus-visible,.dark-surface input:focus-visible,.dark-surface select:focus-visible{outline:2px solid #D4C6A8;outline-offset:3px}
+.shelf-unit.theme-dark_walnut{background:linear-gradient(90deg,#171310,#2b221a,#151210);box-shadow:0 50px 120px rgba(0,0,0,.7),inset 0 0 0 1px rgba(212,198,168,.08)}
+.shelf-unit.theme-dark_walnut .wood-edge{background:linear-gradient(#534031,#18120d)}
+.shelf-unit.theme-marble{background:radial-gradient(circle at 20% 25%,rgba(255,255,255,.06),transparent 45%),linear-gradient(125deg,#121214 0%,#1f2024 45%,#101113 100%);box-shadow:0 50px 120px rgba(0,0,0,.7),inset 0 0 0 1px rgba(255,255,255,.12)}
+.shelf-unit.theme-marble .shelf-row{border-bottom-color:#2c2d33}
+.shelf-unit.theme-marble .wood-edge{background:linear-gradient(90deg,#2a2b30,#494a52,#242529);box-shadow:0 12px 24px rgba(0,0,0,.55)}
+.shelf-unit.theme-glass{background:linear-gradient(160deg,rgba(255,255,255,.09),rgba(255,255,255,.03));backdrop-filter:blur(20px);box-shadow:0 40px 100px rgba(0,0,0,.6),inset 0 0 0 1px rgba(255,255,255,.18)}
+.shelf-unit.theme-glass .shelf-row{border-bottom-color:rgba(212,198,168,.24)}
+.shelf-unit.theme-glass .wood-edge{background:linear-gradient(180deg,rgba(255,255,255,.28),rgba(212,198,168,.12));box-shadow:0 10px 25px rgba(0,0,0,.4)}
 .photo-placeholder{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;padding:20px}
 .photo-placeholder .ph-brand{font-size:10px;letter-spacing:.22em;text-transform:uppercase;color:rgba(15,15,15,.6)}
 .photo-placeholder .ph-name{font-family:var(--font-display);font-size:22px;line-height:1.1;letter-spacing:-.02em;color:#0F0F0F}

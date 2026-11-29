@@ -1,8 +1,7 @@
 "use client";
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { fetchFragrances } from "@/lib/catalog";
-import { getSupabase } from "@/lib/supabase-browser";
+import { fetchAllCatalogFragrances } from "@/lib/catalog-client";
 import type { Fragrance } from "@/lib/types";
 import { FragranceImage } from "@/app/components/FragranceImage";
 
@@ -12,7 +11,7 @@ function CompareInner() {
 
   const pre = useSearchParams().get("a");
   useEffect(() => {
-    fetchFragrances(getSupabase()).then((list) => {
+    fetchAllCatalogFragrances().then((list) => {
       setFragrances(list);
       const first = list.find((f) => f.id === pre || f.canonicalId === pre) ?? list[0];
       const second = list.find((f) => f.id !== first?.id);

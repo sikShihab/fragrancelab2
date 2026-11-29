@@ -1,15 +1,25 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
-import { getIds } from "./collection-client";
+import { getCollectionBottles, getIds } from "./collection-client";
 
 export function useCollectionIds() {
   const [owned, setOwned] = useState<string[]>([]);
   const [wanted, setWanted] = useState<string[]>([]);
+  const [fillLevels, setFillLevels] = useState<Record<string, number>>({});
   const [loaded, setLoaded] = useState(false);
 
   const refresh = useCallback(() => {
-    getIds("owned").then(setOwned);
-    getIds("wanted").then(setWanted).finally(() => setLoaded(true));
+    getCollectionBottles().then((bottles) => {
+      setOwned(bottles.map((b) => b.fragranceId));
+      const nextLevels: Record<string, number> = {};
+      bottles.forEach((b) => {
+        nextLevels[b.fragranceId] = b.fillLevel;
+      });
+      setFillLevels(nextLevels);
+    });
+    getIds("wanted")
+      .then(setWanted)
+      .finally(() => setLoaded(true));
   }, []);
 
   useEffect(() => {
@@ -22,5 +32,5 @@ export function useCollectionIds() {
     };
   }, [refresh]);
 
-  return { owned, wanted, loaded };
+  return { owned, wanted, fillLevels, loaded };
 }

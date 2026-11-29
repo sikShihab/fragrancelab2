@@ -1,13 +1,18 @@
 import { cache } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { fetchFragranceByCanonicalId } from "@/lib/catalog";
-import { getSupabaseServer } from "@/lib/supabase-server";
+import { fetchFragranceByCanonicalIdFromDb } from "@/src/db/catalog.ts";
 import FragranceDetail from "./detail-client";
 
-export const revalidate = 600;
+export const dynamic = "force-dynamic";
 type Props = { params: Promise<{ id: string }> };
-const load = cache((id: string) => fetchFragranceByCanonicalId(getSupabaseServer(), id));
+const load = cache(async (id: string) => {
+  try {
+    return await fetchFragranceByCanonicalIdFromDb(id);
+  } catch {
+    return undefined;
+  }
+});
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const f = await load((await params).id);

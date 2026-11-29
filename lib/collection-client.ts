@@ -1,26 +1,20 @@
 "use client";
-import { getSupabase } from "./supabase-browser";
+
+import { auth } from "@/src/lib/firebase.ts";
+import type { CollectionBottle, ShelfTheme } from "./types";
 
 export type ListKind = "owned" | "wanted";
 
-const TABLE: Record<ListKind, string> = { owned: "collection_items", wanted: "wishlist_items" };
-
-// Local fallback keys must be namespaced per user — a bare "fl-owned" key
-// previously meant every account signed in on one browser shared the same
-// shelf. This reads the *currently logged in* local-auth user (or "guest"
-// for anonymous browsing) and scopes storage to them.
-function localUserKeySuffix(): string {
-  if (typeof window === "undefined") return "guest";
-  try {
-    const u = JSON.parse(localStorage.getItem("fl-user") || "null");
-    return u?.email || "guest";
-  } catch {
-    return "guest";
-  }
+function localKey(kind: ListKind) {
+  return `fl-${kind}:guest`;
 }
 
-function localKey(kind: ListKind) {
-  return `fl-${kind}:${localUserKeySuffix()}`;
+function localFillKey() {
+  return "fl-fill-levels:guest";
+}
+
+function localThemeKey() {
+  return "fl-shelf-theme:guest";
 }
 
 function readLocal(kind: ListKind): string[] {
@@ -37,45 +31,172 @@ function writeLocal(kind: ListKind, ids: string[]) {
   window.dispatchEvent(new Event("fl-collection"));
 }
 
-async function supabaseUserId(): Promise<string | null> {
-  const supabase = getSupabase();
-  if (!supabase) return null;
-  const { data } = await supabase.auth.getUser();
-  return data.user?.id ?? null;
+function readLocalFillLevels(): Record<string, number> {
+  if (typeof window === "undefined") return {};
+  try {
+    return JSON.parse(localStorage.getItem(localFillKey()) || "{}");
+  } catch {
+    return {};
+  }
 }
 
-// Returns the fragrance ids in the given list for whichever backend is
-// active: Supabase collection_items/wishlist_items (RLS-scoped to the
-// signed-in user) when a Supabase session exists, else the local fallback.
+function writeLocalFillLevels(map: Record<string, number>) {
+  localStorage.setItem(localFillKey(), JSON.stringify(map));
+  window.dispatchEvent(new Event("fl-collection"));
+}
+
+async function getBearerToken(): Promise<string | null> {
+  if (typeof window === "undefined") return null;
+  const user = auth.currentUser;
+  if (!user) return null;
+  try {
+    return await user.getIdToken();
+  } catch {
+    return null;
+  }
+}
+
 export async function getIds(kind: ListKind): Promise<string[]> {
-  const supabase = getSupabase();
-  const userId = supabase ? await supabaseUserId() : null;
-  if (supabase && userId) {
-    const { data, error } = await supabase.from(TABLE[kind]).select("fragrance_id").eq("user_id", userId);
-    if (!error && data) return data.map((r: any) => r.fragrance_id as string);
+  const token = await getBearerToken();
+  if (token) {
+    try {
+      const response = await fetch(`/api/collection?kind=${kind}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (response.ok) {
+        const data = await response.json();
+        return Array.isArray(data.ids) ? data.ids : [];
+      }
+    } catch (error) {
+      console.error("Failed to load collection from server:", error);
+    }
   }
   return readLocal(kind);
 }
 
-export async function toggleId(kind: ListKind, fragranceId: string): Promise<boolean> {
-  const supabase = getSupabase();
-  const userId = supabase ? await supabaseUserId() : null;
-  if (supabase && userId) {
-    const table = TABLE[kind];
-    const { data: existing } = await supabase
-      .from(table)
-      .select("id")
-      .eq("user_id", userId)
-      .eq("fragrance_id", fragranceId)
-      .maybeSingle();
-    if (existing) {
-      await supabase.from(table).delete().eq("id", existing.id);
-      window.dispatchEvent(new Event("fl-collection"));
-      return false;
+export async function getCollectionBottles(): Promise<CollectionBottle[]> {
+  const token = await getBearerToken();
+  if (token) {
+    try {
+      const response = await fetch("/api/collection?includeDetails=true", {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (response.ok) {
+        const data = await response.json();
+        if (Array.isArray(data.bottles)) {
+          return data.bottles;
+        }
+      }
+    } catch (error) {
+      console.error("Failed to load collection bottle details:", error);
     }
-    await supabase.from(table).insert({ user_id: userId, fragrance_id: fragranceId });
-    window.dispatchEvent(new Event("fl-collection"));
-    return true;
+  }
+  const ids = readLocal("owned");
+  const levels = readLocalFillLevels();
+  return ids.map((fragranceId) => ({
+    fragranceId,
+    fillLevel: typeof levels[fragranceId] === "number" ? levels[fragranceId] : 100,
+  }));
+}
+
+export async function setBottleFillLevel(
+  fragranceId: string,
+  fillLevel: number
+): Promise<number> {
+  const clamped = Math.min(100, Math.max(0, Math.round(fillLevel)));
+  const token = await getBearerToken();
+  if (token) {
+    try {
+      const response = await fetch("/api/collection", {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ fragranceId, fillLevel: clamped }),
+      });
+      if (response.ok) {
+        window.dispatchEvent(new Event("fl-collection"));
+        return clamped;
+      }
+    } catch (error) {
+      console.error("Failed to save bottle fill level:", error);
+    }
+  }
+  const levels = readLocalFillLevels();
+  levels[fragranceId] = clamped;
+  writeLocalFillLevels(levels);
+  return clamped;
+}
+
+export async function getShelfTheme(): Promise<ShelfTheme> {
+  const token = await getBearerToken();
+  if (token) {
+    try {
+      const response = await fetch("/api/settings", {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (response.ok) {
+        const data = await response.json();
+        const theme = data?.settings?.shelfTheme;
+        if (theme === "dark_walnut" || theme === "marble" || theme === "glass") {
+          return theme;
+        }
+      }
+    } catch (error) {
+      console.error("Failed to load shelf theme:", error);
+    }
+  }
+  if (typeof window === "undefined") return "dark_walnut";
+  const saved = localStorage.getItem(localThemeKey());
+  if (saved === "dark_walnut" || saved === "marble" || saved === "glass") {
+    return saved;
+  }
+  return "dark_walnut";
+}
+
+export async function setShelfTheme(theme: ShelfTheme): Promise<ShelfTheme> {
+  if (typeof window !== "undefined") {
+    localStorage.setItem(localThemeKey(), theme);
+  }
+  const token = await getBearerToken();
+  if (token) {
+    try {
+      await fetch("/api/settings", {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ shelfTheme: theme }),
+      });
+    } catch (error) {
+      console.error("Failed to persist shelf theme:", error);
+    }
+  }
+  return theme;
+}
+
+export async function toggleId(kind: ListKind, fragranceId: string): Promise<boolean> {
+  const token = await getBearerToken();
+  if (token) {
+    try {
+      const response = await fetch("/api/collection", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ kind, fragranceId }),
+      });
+      if (response.ok) {
+        const data = await response.json();
+        window.dispatchEvent(new Event("fl-collection"));
+        return Boolean(data.active);
+      }
+    } catch (error) {
+      console.error("Failed to update collection on server:", error);
+    }
   }
   const ids = readLocal(kind);
   const has = ids.includes(fragranceId);

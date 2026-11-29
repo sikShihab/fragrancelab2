@@ -1,11 +1,15 @@
 import { NextResponse } from "next/server";
-import { getSupabaseServer } from "@/lib/supabase-server";
+import { db } from "@/src/db/index.ts";
+import { brands } from "@/src/db/schema.ts";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const client = getSupabaseServer();
-  if (!client) return NextResponse.json({ ok: true, database: "not configured (mock catalog)" });
-  const { error } = await client.from("brands").select("id").limit(1);
-  return NextResponse.json({ ok: !error, database: error ? "unreachable" : "ok" }, { status: error ? 503 : 200 });
+  try {
+    await db.select({ id: brands.id }).from(brands).limit(1);
+    return NextResponse.json({ ok: true });
+  } catch (error) {
+    console.error("Health check failed:", error);
+    return NextResponse.json({ ok: false }, { status: 503 });
+  }
 }

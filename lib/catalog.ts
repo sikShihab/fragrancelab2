@@ -101,6 +101,8 @@ function mapFragranceRow(row: any): Fragrance {
     communityGender: row.community_gender ?? undefined,
     seasonVotes: row.seasons ?? undefined,
     daypartVotes: row.daypart ?? undefined,
+    longevityAvg: row.longevity_avg != null ? Number(row.longevity_avg) : undefined,
+    sillageAvg: row.sillage_avg != null ? Number(row.sillage_avg) : undefined,
     ratingHistogram: row.rating_histogram ?? undefined,
     longevityHistogram: row.longevity_histogram ?? undefined,
     sillageHistogram: row.sillage_histogram ?? undefined,

@@ -1,120 +1,218 @@
 "use client";
+
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { fetchPriceRecords } from "@/lib/catalog";
-import { getSupabase } from "@/lib/supabase-browser";
+import { fetchCatalogFragrancesByIds, fetchCatalogPrices } from "@/lib/catalog-client";
 import { toggleId } from "@/lib/collection-client";
 import { useCollectionIds } from "@/lib/use-collection";
 import type { Fragrance, PriceRecord } from "@/lib/types";
 import { FragranceImage } from "@/app/components/FragranceImage";
 import { resolveFragranceImage, showDevBadge } from "@/lib/fragrance-images";
+import { ScentPyramid } from "@/app/components/ScentPyramid";
+import { AccordBars } from "@/app/components/AccordBars";
+import { SeasonDaypartRings } from "@/app/components/SeasonDaypartRings";
+import { PerformanceHistograms } from "@/app/components/PerformanceHistograms";
 
 export default function FragranceDetail({ initial }: { initial: Fragrance }) {
   const f = initial;
   const [prices, setPrices] = useState<PriceRecord[]>([]);
+  const [shelfFragrances, setShelfFragrances] = useState<Fragrance[]>([]);
   const { owned, wanted } = useCollectionIds();
 
   useEffect(() => {
-    fetchPriceRecords(getSupabase(), f.id).then(setPrices);
+    fetchCatalogPrices(f.id).then(setPrices);
   }, [f.id]);
+
+  useEffect(() => {
+    if (owned.length > 0) {
+      fetchCatalogFragrancesByIds(owned).then(setShelfFragrances);
+    } else {
+      setShelfFragrances([]);
+    }
+  }, [owned]);
 
   const isOwned = owned.includes(f.id);
   const isWanted = wanted.includes(f.id);
+  const resolvedImage = resolveFragranceImage(f, "detail");
 
   return (
-    <section className="page-shell">
-      <div className="grid gap-10 lg:grid-cols-[.8fr_1.2fr]">
-        <div className="sticky top-28 self-start">
-          <div className="product-image detail-image">
-            <FragranceImage fragrance={f} variant="detail" alt={`${f.brandName} ${f.name}`} />
-            {resolveFragranceImage(f, "detail")?.isDevelopmentReference && showDevBadge() ? <span className="photo-status">DEV REFERENCE</span> : null}
-          </div>
-          {resolveFragranceImage(f, "detail")?.isDevelopmentReference ? <p className="mt-3 text-[11px] text-ink/55">Photo via Fragrantica dataset (reference only)</p> : null}
-        </div>
-        <div>
-          <div className="brand-lockup">{f.brandLogoUrl ? <img src={f.brandLogoUrl} alt="" /> : <span>{f.brandName}</span>}</div>
-          <h1 className="display-md mt-3">{f.name}</h1>
-          <p className="mt-4 text-sm text-ink/50">
-            {f.concentration} · {f.gender}
-          </p>
-          <div className="mt-7 flex flex-wrap gap-2">
-            {f.mainAccords.map((a) => (
-              <span className="tag" key={a}>
-                {a}
-              </span>
-            ))}
+    <div className="dark-surface min-h-screen bg-[#0B0B0B] text-[#FAF9F6]">
+      <section className="mx-auto max-w-[1320px] px-5 py-12 sm:px-8 lg:py-16">
+        <div className="grid gap-10 lg:grid-cols-[0.78fr_1.22fr]">
+          <div className="lg:sticky lg:top-28 lg:self-start">
+            <div className="relative flex aspect-[1/1.08] items-center justify-center overflow-hidden rounded-[34px] border border-white/10 bg-gradient-to-br from-[#171614] via-[#101010] to-[#1a1815] shadow-[0_30px_90px_rgba(0,0,0,0.6)]">
+              <div
+                className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_35%,rgba(212,198,168,0.14),transparent_62%)]"
+                aria-hidden="true"
+              />
+              <FragranceImage
+                fragrance={f}
+                variant="detail"
+                alt={`${f.brandName} ${f.name}`}
+                className="relative z-10 h-[86%] w-[78%] object-contain drop-shadow-[0_24px_38px_rgba(0,0,0,0.65)]"
+                placeholderClassName="flex h-[78%] w-[62%] flex-col items-center justify-center gap-2 rounded-[24px] border border-dashed border-white/20 bg-white/[0.03] p-6 text-center text-[#FAF9F6]"
+              />
+              {resolvedImage?.isDevelopmentReference && showDevBadge() ? (
+                <span className="absolute left-4 top-4 z-20 rounded-full border border-white/15 bg-black/70 px-3 py-1.5 text-xs font-semibold tracking-[0.12em] text-[#D4C6A8]">
+                  DEV REFERENCE
+                </span>
+              ) : null}
+            </div>
+            {resolvedImage?.isDevelopmentReference ? (
+              <p className="mt-3 text-xs text-[#FAF9F6]/60">
+                Photo via Fragrantica dataset (reference only)
+              </p>
+            ) : null}
           </div>
 
-          <div className="mt-7 flex flex-wrap gap-2">
-            <button onClick={() => toggleId("owned", f.id)} className={isOwned ? "primary-btn" : "secondary-btn"}>
-              {isOwned ? "✓ In your collection" : "Add to Collection"}
-            </button>
-            <button onClick={() => toggleId("wanted", f.id)} className={isWanted ? "primary-btn" : "secondary-btn"}>
-              {isWanted ? "♡ On your wishlist" : "Want to Buy"}
-            </button>
-            <Link href={`/compare?a=${f.canonicalId}`} className="secondary-btn">
-              Compare
-            </Link>
-            <Link href="/ask" className="secondary-btn">
-              Ask FragranceLab
-            </Link>
-          </div>
+          <div className="space-y-7">
+            <div>
+              <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.2em] text-[#D4C6A8]">
+                {f.brandLogoUrl ? (
+                  <img
+                    src={f.brandLogoUrl}
+                    alt={f.brandName}
+                    className="max-h-5 max-w-[110px] object-contain brightness-0 invert opacity-80"
+                  />
+                ) : (
+                  <span>{f.brandName}</span>
+                )}
+              </div>
+              <h1 className="mt-3 font-display text-4xl font-semibold tracking-[-0.04em] text-[#FAF9F6] sm:text-6xl">
+                {f.name}
+              </h1>
+              <p className="mt-3 text-sm text-[#FAF9F6]/65">
+                {[f.concentration, f.gender, f.year ? String(f.year) : null]
+                  .filter(Boolean)
+                  .join(" · ") || "Concentration pending"}
+              </p>
+              {f.description ? (
+                <p className="mt-4 max-w-2xl text-sm leading-relaxed text-[#FAF9F6]/75">
+                  {f.description}
+                </p>
+              ) : null}
+            </div>
 
-          <div className="mt-9 grid gap-3 sm:grid-cols-3">
-            <div className="soft-card p-5">
-              <p className="eyebrow">Rating</p>
-              <p className="mt-2 font-display text-3xl">{f.rating ? f.rating.toFixed(1) : "—"}</p>
+            <div className="flex flex-wrap gap-2.5">
+              <button
+                type="button"
+                onClick={() => toggleId("owned", f.id)}
+                className={`rounded-full border px-5 py-3 text-xs font-semibold transition focus-visible:outline-2 focus-visible:outline-[#D4C6A8] focus-visible:outline-offset-2 ${
+                  isOwned
+                    ? "border-[#D4C6A8] bg-[#D4C6A8] text-[#0B0B0B] shadow-[0_0_24px_rgba(212,198,168,0.35)]"
+                    : "border-white/20 bg-white/[0.06] text-[#FAF9F6] hover:border-[#D4C6A8]"
+                }`}
+              >
+                {isOwned ? "✓ In your collection" : "Add to Collection"}
+              </button>
+              <button
+                type="button"
+                onClick={() => toggleId("wanted", f.id)}
+                className={`rounded-full border px-5 py-3 text-xs font-semibold transition focus-visible:outline-2 focus-visible:outline-[#D4C6A8] focus-visible:outline-offset-2 ${
+                  isWanted
+                    ? "border-[#D4C6A8] bg-[#D4C6A8] text-[#0B0B0B] shadow-[0_0_24px_rgba(212,198,168,0.35)]"
+                    : "border-white/20 bg-white/[0.06] text-[#FAF9F6] hover:border-[#D4C6A8]"
+                }`}
+              >
+                {isWanted ? "♡ On your wishlist" : "Want to Buy"}
+              </button>
+              <Link
+                href={`/compare?a=${f.canonicalId}`}
+                className="rounded-full border border-white/20 bg-white/[0.06] px-5 py-3 text-xs font-semibold text-[#FAF9F6] transition hover:border-[#D4C6A8] focus-visible:outline-2 focus-visible:outline-[#D4C6A8] focus-visible:outline-offset-2"
+              >
+                Compare
+              </Link>
+              <Link
+                href="/ask"
+                className="rounded-full border border-white/20 bg-white/[0.06] px-5 py-3 text-xs font-semibold text-[#FAF9F6] transition hover:border-[#D4C6A8] focus-visible:outline-2 focus-visible:outline-[#D4C6A8] focus-visible:outline-offset-2"
+              >
+                Ask FragranceLab
+              </Link>
             </div>
-            <div className="soft-card p-5">
-              <p className="eyebrow">Longevity</p>
-              <p className="mt-2 text-sm">{f.longevity || "Pending"}</p>
-            </div>
-            <div className="soft-card p-5">
-              <p className="eyebrow">Sillage</p>
-              <p className="mt-2 text-sm">{f.sillage || "Pending"}</p>
-            </div>
-          </div>
-          <div className="mt-8 rounded-[28px] bg-ink p-7 text-bg">
-            <p className="eyebrow text-bg/40">Scent profile</p>
-            <div className="mt-5 grid gap-6 sm:grid-cols-3">
-              <div>
-                <p className="text-xs text-bg/40">Top</p>
-                <p className="mt-2 text-sm">{f.notesTop.length ? f.notesTop.join(" · ") : "Data pending"}</p>
+
+            <div className="grid gap-3 sm:grid-cols-3">
+              <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-5 backdrop-blur-xl">
+                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#D4C6A8]">
+                  Rating
+                </p>
+                <p className="mt-2 font-display text-3xl text-[#FAF9F6]">
+                  {f.rating ? f.rating.toFixed(1) : "—"}
+                </p>
               </div>
-              <div>
-                <p className="text-xs text-bg/40">Heart</p>
-                <p className="mt-2 text-sm">{f.notesMiddle.length ? f.notesMiddle.join(" · ") : "Data pending"}</p>
+              <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-5 backdrop-blur-xl">
+                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#D4C6A8]">
+                  Longevity
+                </p>
+                <p className="mt-2 text-sm text-[#FAF9F6]">
+                  {f.longevity || "Not enough data"}
+                </p>
               </div>
-              <div>
-                <p className="text-xs text-bg/40">Base</p>
-                <p className="mt-2 text-sm">{f.notesBase.length ? f.notesBase.join(" · ") : "Data pending"}</p>
+              <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-5 backdrop-blur-xl">
+                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#D4C6A8]">
+                  Sillage
+                </p>
+                <p className="mt-2 text-sm text-[#FAF9F6]">
+                  {f.sillage || "Not enough data"}
+                </p>
               </div>
             </div>
-          </div>
-          <div className="mt-8">
-            <h2 className="font-display text-3xl">Observed prices</h2>
-            <div className="mt-4 divide-y divide-ink/10 rounded-[24px] border border-ink/10 bg-white">
-              {prices.length ? (
-                prices.map((p) => (
-                  <div key={p.id} className="flex items-center justify-between p-5">
-                    <div>
-                      <p className="font-medium">{p.retailerName}</p>
-                      <p className="mt-1 text-xs text-ink/55">
-                        {p.country} · {p.bottleSizeMl}ml
+
+            <ScentPyramid fragrance={f} shelfFragrances={shelfFragrances} />
+
+            <AccordBars
+              accords={
+                f.mainAccordsWeighted?.length
+                  ? f.mainAccordsWeighted
+                  : f.mainAccords.map((name) => ({ name, weight: null }))
+              }
+              fragranceName={f.name}
+            />
+
+            <SeasonDaypartRings
+              seasonVotes={f.seasonVotes}
+              daypartVotes={f.daypartVotes}
+              fragranceName={f.name}
+            />
+
+            <PerformanceHistograms
+              fragranceName={f.name}
+              longevityLabel={f.longevity}
+              longevityAvg={f.longevityAvg}
+              longevityHistogram={f.longevityHistogram}
+              sillageLabel={f.sillage}
+              sillageAvg={f.sillageAvg}
+              sillageHistogram={f.sillageHistogram}
+            />
+
+            <section className="rounded-[28px] border border-white/10 bg-white/[0.04] p-6 backdrop-blur-xl sm:p-7">
+              <h2 className="font-display text-2xl font-semibold text-[#FAF9F6]">
+                Observed prices
+              </h2>
+              <div className="mt-4 divide-y divide-white/10 rounded-2xl border border-white/10 bg-black/30">
+                {prices.length ? (
+                  prices.map((p) => (
+                    <div key={p.id} className="flex items-center justify-between gap-4 p-5">
+                      <div>
+                        <p className="font-medium text-[#FAF9F6]">{p.retailerName}</p>
+                        <p className="mt-1 text-xs text-[#FAF9F6]/65">
+                          {p.country} · {p.bottleSizeMl ?? 100}ml
+                        </p>
+                      </div>
+                      <p className="font-display text-2xl text-[#D4C6A8]">
+                        {p.currency} {p.price.toLocaleString()}
                       </p>
                     </div>
-                    <p className="font-display text-2xl">
-                      {p.currency} {p.price.toLocaleString()}
-                    </p>
+                  ))
+                ) : (
+                  <div className="p-6 text-sm text-[#FAF9F6]/65">
+                    No verified price records yet.
                   </div>
-                ))
-              ) : (
-                <div className="p-7 text-sm text-ink/60">No verified price records yet.</div>
-              )}
-            </div>
+                )}
+              </div>
+            </section>
           </div>
         </div>
-      </div>
-    </section>
+      </section>
+    </div>
   );
 }
