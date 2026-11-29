@@ -1,11 +1,48 @@
 import { and, eq } from 'drizzle-orm';
-import { db } from './index.ts';
+import { db, isDbConfigured } from './index.ts';
 import { collectionItems, dealAlerts, wishlistItems } from './schema.ts';
 import type { CollectionBottle } from '../../lib/types.ts';
 
 export type ListKind = 'owned' | 'wanted';
 
+interface MockDealAlert {
+  id: string;
+  fragranceId: string;
+  country: string;
+  targetPrice: number;
+  enabled: boolean;
+}
+
+declare global {
+  var _mockUserDataStore:
+    | {
+        owned: Map<number, Map<string, number>>;
+        wanted: Map<number, Set<string>>;
+        dealAlerts: Map<string, MockDealAlert>;
+      }
+    | undefined;
+}
+
+function getMockUserDataStore() {
+  if (!global._mockUserDataStore) {
+    global._mockUserDataStore = {
+      owned: new Map(),
+      wanted: new Map(),
+      dealAlerts: new Map(),
+    };
+  }
+  return global._mockUserDataStore;
+}
+
 export async function getUserListIds(userId: number, kind: ListKind): Promise<string[]> {
+  if (!isDbConfigured) {
+    const store = getMockUserDataStore();
+    if (kind === 'owned') {
+      return [...(store.owned.get(userId)?.keys() ?? [])];
+    }
+    return [...(store.wanted.get(userId) ?? [])];
+  }
+
   try {
     if (kind === 'owned') {
       const rows = await db
@@ -27,6 +64,15 @@ export async function getUserListIds(userId: number, kind: ListKind): Promise<st
 }
 
 export async function getUserCollectionBottles(userId: number): Promise<CollectionBottle[]> {
+  if (!isDbConfigured) {
+    const userOwned = getMockUserDataStore().owned.get(userId);
+    if (!userOwned) return [];
+    return [...userOwned.entries()].map(([fragranceId, fillLevel]) => ({
+      fragranceId,
+      fillLevel: Math.min(100, Math.max(0, Number(fillLevel ?? 100))),
+    }));
+  }
+
   try {
     const rows = await db
       .select({
@@ -52,6 +98,17 @@ export async function updateCollectionBottleFillLevel(
   fillLevel: number
 ): Promise<CollectionBottle> {
   const clamped = Math.min(100, Math.max(0, Math.round(fillLevel)));
+  if (!isDbConfigured) {
+    const store = getMockUserDataStore();
+    let userOwned = store.owned.get(userId);
+    if (!userOwned) {
+      userOwned = new Map();
+      store.owned.set(userId, userOwned);
+    }
+    userOwned.set(fragranceId, clamped);
+    return { fragranceId, fillLevel: clamped };
+  }
+
   try {
     const updated = await db
       .update(collectionItems)
@@ -94,6 +151,35 @@ export async function toggleUserListItem(
   kind: ListKind,
   fragranceId: string
 ): Promise<boolean> {
+  if (!isDbConfigured) {
+    const store = getMockUserDataStore();
+    if (kind === 'owned') {
+      let userOwned = store.owned.get(userId);
+      if (!userOwned) {
+        userOwned = new Map();
+        store.owned.set(userId, userOwned);
+      }
+      if (userOwned.has(fragranceId)) {
+        userOwned.delete(fragranceId);
+        return false;
+      }
+      userOwned.set(fragranceId, 100);
+      return true;
+    }
+
+    let userWanted = store.wanted.get(userId);
+    if (!userWanted) {
+      userWanted = new Set();
+      store.wanted.set(userId, userWanted);
+    }
+    if (userWanted.has(fragranceId)) {
+      userWanted.delete(fragranceId);
+      return false;
+    }
+    userWanted.add(fragranceId);
+    return true;
+  }
+
   try {
     if (kind === 'owned') {
       const existing = await db
@@ -145,6 +231,10 @@ export async function getUserDealAlert(
   fragranceId: string,
   country = 'Bangladesh'
 ) {
+  if (!isDbConfigured) {
+    return getMockUserDataStore().dealAlerts.get(`${userId}:${fragranceId}:${country}`);
+  }
+
   try {
     const rows = await db
       .select()
@@ -182,6 +272,19 @@ export async function upsertUserDealAlert(
     enabled: boolean;
   }
 ) {
+  if (!isDbConfigured) {
+    const key = `${userId}:${input.fragranceId}:${input.country}`;
+    const alert: MockDealAlert = {
+      id: key,
+      fragranceId: input.fragranceId,
+      country: input.country,
+      targetPrice: input.targetPrice,
+      enabled: input.enabled,
+    };
+    getMockUserDataStore().dealAlerts.set(key, alert);
+    return alert;
+  }
+
   try {
     const rows = await db
       .insert(dealAlerts)

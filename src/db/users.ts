@@ -1,9 +1,32 @@
 import { eq } from 'drizzle-orm';
-import { db } from './index.ts';
+import { db, isDbConfigured } from './index.ts';
 import { users } from './schema.ts';
 import type { ShelfTheme } from '../../lib/types.ts';
 
 const VALID_THEMES = new Set<ShelfTheme>(['dark_walnut', 'marble', 'glass']);
+
+type MockUserRow = typeof users.$inferSelect;
+
+declare global {
+  var _mockUsersStore:
+    | {
+        nextId: number;
+        byUid: Map<string, MockUserRow>;
+        byId: Map<number, MockUserRow>;
+      }
+    | undefined;
+}
+
+function getMockUsersStore() {
+  if (!global._mockUsersStore) {
+    global._mockUsersStore = {
+      nextId: 1,
+      byUid: new Map(),
+      byId: new Map(),
+    };
+  }
+  return global._mockUsersStore;
+}
 
 export function normalizeShelfTheme(value: unknown): ShelfTheme {
   return typeof value === 'string' && VALID_THEMES.has(value as ShelfTheme)
@@ -12,6 +35,30 @@ export function normalizeShelfTheme(value: unknown): ShelfTheme {
 }
 
 export async function getOrCreateUser(uid: string, email: string, displayName?: string) {
+  if (!isDbConfigured) {
+    const store = getMockUsersStore();
+    const existing = store.byUid.get(uid);
+    if (existing) {
+      existing.email = email;
+      if (displayName) existing.displayName = displayName;
+      return existing;
+    }
+    const created: MockUserRow = {
+      id: store.nextId++,
+      uid,
+      email,
+      displayName: displayName || email.split('@')[0] || 'Collector',
+      homeMarket: 'Bangladesh',
+      shelfTheme: 'dark_walnut',
+      dealAlertsEnabled: true,
+      recommendationContext: true,
+      createdAt: new Date(),
+    };
+    store.byUid.set(uid, created);
+    store.byId.set(created.id, created);
+    return created;
+  }
+
   try {
     const result = await db
       .insert(users)
@@ -37,6 +84,16 @@ export async function getOrCreateUser(uid: string, email: string, displayName?: 
 }
 
 export async function getUserSettings(userId: number) {
+  if (!isDbConfigured) {
+    const row = getMockUsersStore().byId.get(userId);
+    return {
+      homeMarket: row?.homeMarket ?? 'Bangladesh',
+      shelfTheme: normalizeShelfTheme(row?.shelfTheme),
+      dealAlertsEnabled: row?.dealAlertsEnabled ?? true,
+      recommendationContext: row?.recommendationContext ?? true,
+    };
+  }
+
   try {
     const rows = await db
       .select({
@@ -71,6 +128,30 @@ export async function updateUserSettings(
     recommendationContext?: boolean;
   }
 ) {
+  if (!isDbConfigured) {
+    const row = getMockUsersStore().byId.get(userId);
+    if (row) {
+      if (typeof settings.homeMarket === 'string' && settings.homeMarket.trim()) {
+        row.homeMarket = settings.homeMarket.trim();
+      }
+      if (settings.shelfTheme !== undefined) {
+        row.shelfTheme = normalizeShelfTheme(settings.shelfTheme);
+      }
+      if (typeof settings.dealAlertsEnabled === 'boolean') {
+        row.dealAlertsEnabled = settings.dealAlertsEnabled;
+      }
+      if (typeof settings.recommendationContext === 'boolean') {
+        row.recommendationContext = settings.recommendationContext;
+      }
+    }
+    return {
+      homeMarket: row?.homeMarket ?? 'Bangladesh',
+      shelfTheme: normalizeShelfTheme(row?.shelfTheme),
+      dealAlertsEnabled: row?.dealAlertsEnabled ?? true,
+      recommendationContext: row?.recommendationContext ?? true,
+    };
+  }
+
   try {
     const updates: Partial<{
       homeMarket: string;

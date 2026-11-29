@@ -1,6 +1,10 @@
 import { asc, desc, eq, inArray } from 'drizzle-orm';
-import { db } from './index.ts';
+import { db, isDbConfigured } from './index.ts';
 import { brands, fragranceImages, fragrances, priceRecords } from './schema.ts';
+import {
+  fragrances as mockFragrances,
+  priceRecords as mockPriceRecords,
+} from '../../lib/mock-data.ts';
 import type {
   CatalogPage,
   CatalogQuery,
@@ -10,6 +14,20 @@ import type {
   PriceSource,
   WeightedTerm,
 } from '../../lib/types.ts';
+
+declare global {
+  var _mockCatalogFragrances: Fragrance[] | undefined;
+}
+
+export function getInMemoryCatalog(): Fragrance[] {
+  if (!global._mockCatalogFragrances) {
+    global._mockCatalogFragrances = mockFragrances.map((f) => ({
+      ...f,
+      images: f.images ? [...f.images] : [],
+    }));
+  }
+  return global._mockCatalogFragrances;
+}
 
 function asWeightedList(v: unknown): WeightedTerm[] {
   if (!Array.isArray(v)) return [];
@@ -140,6 +158,9 @@ async function fetchImagesMap(fragranceIds: string[]) {
 }
 
 export async function fetchAllFragrancesFromDb(limit = 5000): Promise<Fragrance[]> {
+  if (!isDbConfigured) {
+    return getInMemoryCatalog().slice(0, limit);
+  }
   try {
     const rows = await db
       .select({ fragrance: fragrances, brand: brands })
@@ -207,6 +228,15 @@ export async function searchCatalogPageFromDb(query: CatalogQuery = {}): Promise
 
 export async function fetchFragrancesByIdsFromDb(ids: string[]): Promise<Fragrance[]> {
   if (!ids.length) return [];
+  if (!isDbConfigured) {
+    const catalog = getInMemoryCatalog();
+    const byId = new Map<string, Fragrance>();
+    for (const f of catalog) {
+      byId.set(f.id, f);
+      byId.set(f.canonicalId, f);
+    }
+    return ids.map((id) => byId.get(id)).filter(Boolean) as Fragrance[];
+  }
   try {
     const rows = await db
       .select({ fragrance: fragrances, brand: brands })
@@ -231,6 +261,11 @@ export async function fetchFragrancesByIdsFromDb(ids: string[]): Promise<Fragran
 export async function fetchFragranceByCanonicalIdFromDb(
   canonicalId: string
 ): Promise<Fragrance | undefined> {
+  if (!isDbConfigured) {
+    return getInMemoryCatalog().find(
+      (f) => f.canonicalId === canonicalId || f.id === canonicalId
+    );
+  }
   try {
     const rows = await db
       .select({ fragrance: fragrances, brand: brands })
@@ -253,6 +288,11 @@ export async function fetchFragranceByCanonicalIdFromDb(
 }
 
 export async function fetchPriceRecordsFromDb(fragranceId?: string): Promise<PriceRecord[]> {
+  if (!isDbConfigured) {
+    return fragranceId
+      ? mockPriceRecords.filter((p) => p.fragranceId === fragranceId)
+      : mockPriceRecords;
+  }
   try {
     const rows = fragranceId
       ? await db.select().from(priceRecords).where(eq(priceRecords.fragranceId, fragranceId))

@@ -1,7 +1,8 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { eq } from 'drizzle-orm';
-import { db } from './index.ts';
+import { db, isDbConfigured } from './index.ts';
+import { getInMemoryCatalog } from './catalog.ts';
 import { brands, fragranceImages, fragrances } from './schema.ts';
 
 function slugify(value: string): string {
